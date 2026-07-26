@@ -1,0 +1,299 @@
+// ======================================================
+// A1/A2 : Tired of Flights
+// Bellman-Ford style (maximum k flights + 1 coupon)
+// ======================================================
+
+#include <bits/stdc++.h>
+using namespace std;
+
+#define ll long long
+const ll INF = 1e18;
+
+
+void solve_A()
+{
+    int n, m, k;
+    cin >> n >> m >> k;
+
+    struct Edge {
+        int u, v;
+        ll w;
+    };
+
+    vector<Edge> edges(m);
+
+    for(auto &e : edges)
+        cin >> e.u >> e.v >> e.w;
+
+
+    vector<vector<ll>> dist(n+1, vector<ll>(2, INF));
+
+    // 0 = coupon unused
+    // 1 = coupon used
+
+    dist[1][0] = 0;
+
+
+    for(int i=0; i<k; i++)
+    {
+        vector<vector<ll>> next = dist;
+
+        for(auto e: edges)
+        {
+            int u=e.u;
+            int v=e.v;
+            ll w=e.w;
+
+
+            // no coupon
+            if(dist[u][0]!=INF)
+                next[v][0]=min(next[v][0],
+                    dist[u][0]+w);
+
+
+            if(dist[u][1]!=INF)
+                next[v][1]=min(next[v][1],
+                    dist[u][1]+w);
+
+
+            // use coupon
+            if(dist[u][0]!=INF)
+                next[v][1]=min(next[v][1],
+                    dist[u][0]+w/2);
+        }
+
+        dist = next;
+    }
+
+
+    ll ans=min(dist[n][0],dist[n][1]);
+
+    if(ans==INF)
+        cout<<"Not possible\n";
+    else
+        cout<<ans<<"\n";
+}
+
+
+
+
+// ======================================================
+// B1/B2 : One more coupon
+// Dijkstra + state (0/1/2 coupons used)
+// ======================================================
+
+
+struct EdgeB{
+    int v;
+    ll w;
+};
+
+
+void solve_B()
+{
+    int n,m;
+    cin>>n>>m;
+
+
+    vector<vector<EdgeB>> g(n+1);
+
+
+    for(int i=0;i<m;i++)
+    {
+        int a,b;
+        ll c;
+
+        cin>>a>>b>>c;
+
+        g[a].push_back({b,c});
+    }
+
+
+    vector<vector<ll>> dist(
+        n+1,
+        vector<ll>(3,INF)
+    );
+
+
+    priority_queue<
+        tuple<ll,int,int>,
+        vector<tuple<ll,int,int>>,
+        greater<tuple<ll,int,int>>
+    > pq;
+
+
+    dist[1][0]=0;
+    pq.push({0,1,0});
+
+
+    while(!pq.empty())
+    {
+        auto [cost,u,used]=pq.top();
+        pq.pop();
+
+
+        if(cost>dist[u][used])
+            continue;
+
+
+        for(auto e:g[u])
+        {
+            int v=e.v;
+            ll w=e.w;
+
+
+            // don't use coupon
+            if(dist[v][used]>cost+w)
+            {
+                dist[v][used]=cost+w;
+                pq.push({dist[v][used],v,used});
+            }
+
+
+            // use coupon
+            if(used<2)
+            {
+                if(dist[v][used+1]>cost+w/2)
+                {
+                    dist[v][used+1]=cost+w/2;
+                    pq.push({dist[v][used+1],v,used+1});
+                }
+            }
+        }
+    }
+
+
+    cout<<min({
+        dist[n][0],
+        dist[n][1],
+        dist[n][2]
+    })<<"\n";
+}
+
+
+
+
+// ======================================================
+// C1/C2 : Mandatory Flight
+// Dijkstra + mandatory edge
+// ======================================================
+
+
+vector<ll> dijkstra(
+    int src,
+    vector<vector<EdgeB>>& g,
+    bool coupon
+)
+{
+    int n=g.size()-1;
+
+    vector<ll> dist(n+1,INF);
+
+
+    priority_queue<
+        pair<ll,int>,
+        vector<pair<ll,int>>,
+        greater<pair<ll,int>>
+    > pq;
+
+
+    dist[src]=0;
+    pq.push({0,src});
+
+
+    while(!pq.empty())
+    {
+        auto [cost,u]=pq.top();
+        pq.pop();
+
+
+        if(cost>dist[u])
+            continue;
+
+
+        for(auto e:g[u])
+        {
+            int v=e.v;
+            ll w=e.w;
+
+
+            if(dist[v]>cost+w)
+            {
+                dist[v]=cost+w;
+                pq.push({dist[v],v});
+            }
+
+
+            if(coupon && dist[v]>cost+w/2)
+            {
+                dist[v]=cost+w/2;
+                pq.push({dist[v],v});
+            }
+        }
+    }
+
+    return dist;
+}
+
+
+
+void solve_C()
+{
+    int n,m;
+    cin>>n>>m;
+
+
+    vector<vector<EdgeB>> g(n+1), rev(n+1);
+
+
+    for(int i=0;i<m;i++)
+    {
+        int a,b;
+        ll c;
+
+        cin>>a>>b>>c;
+
+        g[a].push_back({b,c});
+        rev[b].push_back({a,c});
+    }
+
+
+    int x,y;
+    ll w;
+
+    cin>>x>>y>>w;
+
+
+
+    auto start = dijkstra(1,g,false);
+    auto finish = dijkstra(n,rev,false);
+
+    auto startCoupon = dijkstra(1,g,true);
+    auto finishCoupon = dijkstra(n,rev,true);
+
+
+
+    ll ans=INF;
+
+
+    // coupon before mandatory edge
+    if(startCoupon[x]!=INF && finish[y]!=INF)
+        ans=min(ans,startCoupon[x]+w+finish[y]);
+
+
+    // coupon on mandatory edge
+    if(start[x]!=INF && finish[y]!=INF)
+        ans=min(ans,start[x]+w/2+finish[y]);
+
+
+    // coupon after mandatory edge
+    if(start[x]!=INF && finishCoupon[y]!=INF)
+        ans=min(ans,start[x]+w+finishCoupon[y]);
+
+
+
+    if(ans==INF)
+        cout<<"Not possible\n";
+    else
+        cout<<ans<<"\n";
+}
